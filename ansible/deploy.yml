@@ -1,0 +1,166 @@
+---
+# Deploys the published Product Catalog image plus its PostgreSQL database
+# to every host in the [webservers] group.
+#
+# Required extra vars (Jenkins supplies them):
+#   image_tag    - Docker Hub tag, for example build-15
+#   db_password  - PostgreSQL password (from a Jenkins secret credential)
+- name: Deploy Product Catalog to EC2 servers
+  hosts: webservers
+  become: true
+
+  vars:
+    image_repo: "calebdavies/hellodocker"
+    image_name: "{{ image_repo }}:{{ image_tag }}"
+    app_container: "product-catalog"
+    db_container: "product-catalog-db"
+    db_image: "postgres:17-alpine"
+    db_name: "product_catalog"
+    db_user: "product_catalog"
+    docker_network: "product-catalog-net"
+    app_port: 5000
+    config_dir: "/opt/product-catalog"
+
+  pre_tasks:
+    - name: Check required variables
+      ansible.builtin.assert:
+        that:
+          - image_tag is defined and image_tag | length > 0
+          - db_password is defined and db_password | length > 0
+        fail_msg: "Pass image_tag and db_password as extra vars."
+
+  tasks:
+    - name: Install Docker
+      ansible.builtin.dnf:
+        name: docker
+        state: present
+
+    - name: Start Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create config directory
+      ansible.builtin.file:
+        path: "{{ config_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write database environment file (root-only)
+      ansible.builtin.copy:
+        dest: "{{ config_dir }}/db.env"
+        mode: "0600"
+        content: |
+          POSTGRES_DB={{ db_name }}
+          POSTGRES_USER={{ db_user }}
+          POSTGRES_PASSWORD={{ db_password }}
+          DB_JDBC_URL=jdbc:postgresql://{{ db_container }}:5432/{{ db_name }}
+          DB_USERNAME={{ db_user }}
+          DB_PASSWORD={{ db_password }}
+      no_log: true
+
+    - name: Create Docker network
+      ansible.builtin.command:
+        argv: [docker, network, create, "{{ docker_network }}"]
+      register: network_result
+      changed_when: network_result.rc == 0
+      failed_when: >
+        network_result.rc != 0 and
+        'already exists' not in network_result.stderr
+
+    - name: Check whether the database container exists
+      ansible.builtin.command:
+        argv: [docker, inspect, "{{ db_container }}"]
+      register: db_inspect
+      changed_when: false
+      failed_when: false
+
+    # The database keeps running across deployments; its data lives in the
+    # product-catalog-data volume. POSTGRES_PASSWORD only applies the first
+    # time the volume is initialised.
+    - name: Start PostgreSQL (first deployment only)
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - -d
+          - --name
+          - "{{ db_container }}"
+          - --network
+          - "{{ docker_network }}"
+          - --restart
+          - unless-stopped
+          - --env-file
+          - "{{ config_dir }}/db.env"
+          - -v
+          - product-catalog-data:/var/lib/postgresql/data
+          - "{{ db_image }}"
+      when: db_inspect.rc != 0
+      changed_when: true
+
+    - name: Make sure PostgreSQL is running
+      ansible.builtin.command:
+        argv: [docker, start, "{{ db_container }}"]
+      changed_when: false
+
+    - name: Wait for PostgreSQL to accept connections
+      ansible.builtin.command:
+        argv: [docker, exec, "{{ db_container }}", pg_isready, -U, "{{ db_user }}", -d, "{{ db_name }}"]
+      register: pg_ready
+      until: pg_ready.rc == 0
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Pull application image from Docker Hub
+      ansible.builtin.command:
+        argv: [docker, pull, "{{ image_name }}"]
+      changed_when: true
+
+    - name: Remove old application container if present
+      ansible.builtin.command:
+        argv: [docker, rm, -f, "{{ app_container }}"]
+      register: remove_result
+      changed_when: remove_result.rc == 0
+      failed_when: >
+        remove_result.rc != 0 and
+        'No such container' not in remove_result.stderr
+
+    - name: Start application container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - -d
+          - --name
+          - "{{ app_container }}"
+          - --network
+          - "{{ docker_network }}"
+          - --restart
+          - unless-stopped
+          - --env-file
+          - "{{ config_dir }}/db.env"
+          - -p
+          - "{{ app_port }}:8080"
+          - "{{ image_name }}"
+      changed_when: true
+
+    - name: Wait for the catalog API to respond
+      ansible.builtin.uri:
+        url: "http://localhost:{{ app_port }}/api/products"
+        status_code: 200
+      register: api_check
+      until: api_check.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Display running containers
+      ansible.builtin.command:
+        argv: [docker, ps]
+      register: docker_ps
+      changed_when: false
+
+    - name: Show containers
+      ansible.builtin.debug:
+        var: docker_ps.stdout_lines

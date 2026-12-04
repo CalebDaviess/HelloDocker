@@ -2,7 +2,7 @@ FROM jenkins/jenkins:lts@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd88
 
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends docker-cli \
+    && apt-get install -y --no-install-recommends docker-cli openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 RUN jenkins-plugin-cli --plugins \
@@ -13,6 +13,7 @@ RUN jenkins-plugin-cli --plugins \
     github-branch-source:1986.v801e40614d00 \
     pipeline-stage-view:2.41 \
     sonar:2.19.0 \
+    ssh-agent:436.v00f1f2d49128 \
     warnings-ng:13.10345.v6642ea_283a_ef
 
 USER jenkins
