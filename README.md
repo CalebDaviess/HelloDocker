@@ -319,11 +319,11 @@ docker compose -p devops -f compose.jenkins.yaml down
 Build the Java 25/Maven agent image from the repository root:
 
 ```powershell
-docker build -f Dockerfile.maven-agent -t devops-maven-agent:3.9.9-java25 .
+docker build -f Dockerfile.maven-agent -t devops-maven-agent:3.9.16-java25 .
 ```
 
 The Docker Cloud agent template uses label `maven-docker-agent`, image
-`devops-maven-agent:3.9.9-java25`, remote filesystem root
+`devops-maven-agent:3.9.16-java25`, remote filesystem root
 `/home/jenkins/agent`, instance capacity `1`, pull strategy **Never pull**, and
 network `devops-ci`, with **Attach Docker container** as its connection method.
 Its **Container settings > Mounts** must include
