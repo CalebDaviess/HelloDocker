@@ -4,7 +4,7 @@ A Quarkus product catalog with a responsive browser UI and REST API, backed by P
 
 ## Requirements
 
-- Java 21+
+- Java 25+
 - Maven 3.9+
 - PostgreSQL with a `product_catalog` database
 
@@ -54,7 +54,7 @@ The current schema strategy updates the database schema automatically for this s
 
 ## Container image
 
-The Dockerfile builds the Quarkus fast-jar package, including the static catalog UI, with Java 21 and copies only the runnable application into a Java 21 runtime image. The UI and API share port `8080` and the same origin.
+The Dockerfile builds the Quarkus fast-jar package, including the static catalog UI, with Java 25 and copies only the runnable application into a Java 25 runtime image. The UI and API share port `8080` and the same origin.
 
 For local development with PostgreSQL, copy `.env.example` to `.env` and start both services. The Compose file passes `DB_JDBC_URL` to the app so the runtime connects with a standard JDBC Postgres URL.
 
@@ -316,14 +316,14 @@ docker compose -f compose.yaml down
 docker compose -p devops -f compose.jenkins.yaml down
 ```
 
-Build the Java 21/Maven agent image from the repository root:
+Build the Java 25/Maven agent image from the repository root:
 
 ```powershell
-docker build -f Dockerfile.maven-agent -t devops-maven-agent:3.9.9-java21 .
+docker build -f Dockerfile.maven-agent -t devops-maven-agent:3.9.16-java25 .
 ```
 
 The Docker Cloud agent template uses label `maven-docker-agent`, image
-`devops-maven-agent:3.9.9-java21`, remote filesystem root
+`devops-maven-agent:3.9.16-java25`, remote filesystem root
 `/home/jenkins/agent`, instance capacity `1`, pull strategy **Never pull**, and
 network `devops-ci`, with **Attach Docker container** as its connection method.
 Its **Container settings > Mounts** must include
