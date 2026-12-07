@@ -163,7 +163,7 @@ kubectl get endpointslices -l kubernetes.io/service-name=phpapp-service
   ```powershell
   kubectl port-forward service/phpapp-service 8080:80
   ```
-  *(Do not run `compose.yaml` on port `8080` at the same time as the Kubernetes port-forward.)*
+  *(Docker Compose's `compose.yaml` defaults to host port `8083`, so both can run at the same time without conflicting on `8080`.)*
 
 ### 5. Self-Healing, Load Balancing & Scaling
 
@@ -182,3 +182,5 @@ kubectl get endpointslices -l kubernetes.io/service-name=phpapp-service
   kubectl apply -f kubernetes/
   kubectl rollout status deployment/phpapp --timeout=180s
   ```
+
+- **Update from `main` in one command:** Run `.\k8s-update.ps1` to pull `origin/main`, rebuild `hellodocker-app:1.0`, apply `kubernetes/`, and restart `deployment/phpapp`.
