@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: phpapp
-          image: hellodocker-app:1.0
+          image: calebdavies03/hellodocker:build-5
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80

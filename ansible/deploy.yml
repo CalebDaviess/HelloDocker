@@ -10,7 +10,7 @@
   become: true
 
   vars:
-    image_repo: "calebdavies/hellodocker"
+    image_repo: "calebdavies03/hellodocker"
     image_name: "{{ image_repo }}:{{ image_tag }}"
     app_container: "product-catalog"
     db_container: "product-catalog-db"

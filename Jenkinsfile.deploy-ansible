@@ -16,8 +16,8 @@ pipeline {
     parameters {
         string(name: 'CONTROL_HOST', defaultValue: '16.171.204.44',
             description: 'Static Elastic IP of webserver2, the Ansible control node')
-        string(name: 'IMAGE_TAG', defaultValue: 'build-15',
-            description: 'calebdavies/hellodocker tag to deploy (build-N or sha-<commit>)')
+        string(name: 'IMAGE_TAG', defaultValue: 'build-5',
+            description: 'calebdavies03/hellodocker tag to deploy (build-N or sha-<commit>)')
     }
 
     environment {

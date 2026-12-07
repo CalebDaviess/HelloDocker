@@ -34,7 +34,7 @@ How local development, ngrok, Jenkins CI, and AWS EC2 deployments fit together f
 
 ## AWS EC2 Deployment with Jenkins & Ansible (Week 9)
 
-These two Jenkins jobs deploy an image that is **already published** to Docker Hub (`calebdavies/hellodocker`). They do not rebuild or test the app. Set `IMAGE_TAG` (for example `build-15`) to deploy or roll back.
+These two Jenkins jobs deploy an image that is **already published** to Docker Hub (`calebdavies03/hellodocker`). They do not rebuild or test the app. Set `IMAGE_TAG` (for example `build-5`) to deploy or roll back.
 
 Because the Product Catalog requires PostgreSQL, each EC2 server runs two containers on a private Docker network (`product-catalog-net`):
 
@@ -130,13 +130,9 @@ Use this guide to run the Product Catalog on a local multi-node Kubernetes clust
 > kubectl delete pod -n kube-system -l k8s-app=kube-proxy
 > ```
 
-### 2. Build the Local App Image
+### 2. Image & Manifests
 
-Build the Quarkus image locally (`Dockerfile` listens on `0.0.0.0:8080` by default with HTTP access logging enabled; `kubernetes/deployment.yaml` overrides `QUARKUS_HTTP_PORT=80` for the Kubernetes Service):
-
-```powershell
-docker build -t hellodocker-app:1.0 .
-```
+`kubernetes/deployment.yaml` pulls the CI-published Docker Hub image (`calebdavies03/hellodocker:build-5`) — the same image built, tested, and SonarQube-verified by Jenkins and deployed to AWS EC2 — and overrides `QUARKUS_HTTP_PORT=80` for the Kubernetes `Service`. Database credentials are stored in a Kubernetes `Secret` (`postgres-secret`) referenced via `secretKeyRef`, with container CPU/memory requests and limits configured.
 
 ### 3. Deploy to Kubernetes
 
@@ -183,7 +179,7 @@ kubectl get endpointslices -l kubernetes.io/service-name=phpapp-service
   kubectl rollout status deployment/phpapp --timeout=180s
   ```
 
-- **Update from `main` in one command:** Run `.\k8s-update.ps1` to pull `origin/main`, rebuild `hellodocker-app:1.0`, apply `kubernetes/`, and restart `deployment/phpapp`.
+- **Update from `main` in one command:** Run `.\k8s-update.ps1` to pull `origin/main`, apply `kubernetes/`, and wait for `postgres` and `phpapp` to roll out.
 
 ---
 
@@ -203,5 +199,6 @@ The Quarkus app exposes Prometheus metrics at `/q/metrics` (via `quarkus-microme
    - **Password:** `Blackbird2020`
 4. Open **Dashboards → `Product Catalog Overview`** in the left sidebar (Prometheus is already pre-configured as the default datasource).
 5. **Prometheus** (<http://localhost:9090>) automatically scrapes:
-   - **Docker Compose:** `host.docker.internal:8081/q/metrics` and `host.docker.internal:8083/q/metrics`
+   - **Docker Compose:** `host.docker.internal:8081/q/metrics`
    - **Kubernetes:** `host.docker.internal:8080/q/metrics` (active whenever `kubectl port-forward service/phpapp-service 8080:80` is running)
+   - **AWS EC2:** `16.171.204.44:5000/q/metrics`
