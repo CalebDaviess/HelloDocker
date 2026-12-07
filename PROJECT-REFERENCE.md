@@ -285,7 +285,7 @@ notepad .env.deploy
 ```
 
 For example, set `PRODUCT_CATALOG_IMAGE` to
-`calebdavies/hellodocker:build-14` or a `sha-<commit>` tag that exists in Docker
+`calebdavies03/hellodocker:build-5` or a `sha-<commit>` tag that exists in Docker
 Hub. Keep `.env.deploy` private; it is excluded from Git. Then pull and start
 the selected image:
 
@@ -341,7 +341,7 @@ and `product-catalog:sha-<12-character-commit>`. These tags identify each
 build and its source commit. Main-branch builds then push both tags to Docker
 Hub; pull-request builds do not publish images. Publishing is configured with
 the Jenkins global environment variable
-`DOCKERHUB_REPOSITORY=calebdavies/hellodocker` and the Jenkins **Username with
+`DOCKERHUB_REPOSITORY=calebdavies03/hellodocker` and the Jenkins **Username with
 password** credential `dockerhub-credentials`. The credential uses the
 Docker Hub username and a dedicated Docker Hub access token as its password.
 The pipeline logs in with `--password-stdin` and does not store credentials in

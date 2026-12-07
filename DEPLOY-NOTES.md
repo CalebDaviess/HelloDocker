@@ -23,7 +23,7 @@ How local development, ngrok, Jenkins CI, and AWS EC2 deployments fit together f
 ## Day-to-day workflow
 
 1. **Develop locally:** run `.\start-dev-stack.ps1` (starts Jenkins, SonarQube, Postgres, app, and gateway). Optionally start ngrok in a separate PowerShell window if you want GitHub webhooks or public access.
-2. **Build & publish a new image:** push to `main`. Jenkins (`HelloDocker`) runs tests, SonarQube, and pushes `calebdavies/hellodocker:build-<N>` to Docker Hub.
+2. **Build & publish a new image:** push to `main`. Jenkins (`HelloDocker`) runs tests, SonarQube, and pushes `calebdavies03/hellodocker:build-<N>` to Docker Hub.
 3. **Deploy to AWS EC2 (when ready):**
    - Make sure your EC2 instances are **Running** in AWS Console.
    - Check `webserver2`'s current Public IPv4.
@@ -41,7 +41,7 @@ Because the Product Catalog requires PostgreSQL, each EC2 server runs two contai
 | Container | Image | Purpose |
 | --- | --- | --- |
 | `product-catalog-db` | `postgres:17-alpine` | Database; data persisted in the `product-catalog-data` Docker volume |
-| `product-catalog` | `calebdavies/hellodocker:<IMAGE_TAG>` | App; host port `5000` → container port `8080` |
+| `product-catalog` | `calebdavies03/hellodocker:<IMAGE_TAG>` | App; host port `5000` → container port `8080` |
 
 Database settings are written to `/opt/product-catalog/db.env` (root-only, mode `600`). The database container is created only on the first deployment, so later deployments replace the app container while keeping existing data.
 
@@ -73,7 +73,7 @@ Database settings are written to `/opt/product-catalog/db.env` (root-only, mode 
 3. Click **Build Now** once (fails at *Check parameters* while Jenkins registers the parameters), then refresh.
 4. Click **Build with Parameters**:
    - `EC2_HOST` = `webserver2`'s current Public IPv4 (IP only, no extra text)
-   - `IMAGE_TAG` = e.g. `build-15`
+   - `IMAGE_TAG` = e.g. `build-5`
 5. Verify in Console Output (*Pulling Docker image*, *Starting new application container*, *Catalog API is responding*) and open `http://<webserver2 public IP>:5000`.
 
 ### Task 2: Jenkins + Ansible deploy to `webserver3` and `webserver4`
@@ -82,7 +82,7 @@ Database settings are written to `/opt/product-catalog/db.env` (root-only, mode 
 2. Jenkins → **New Item** → `helloDocker-Ansible` → **Copy from** `helloDocker-EC2` → change **Script Path** to `Jenkinsfile.deploy-ansible` → **Save**.
 3. Click **Build Now** once, refresh, then **Build with Parameters**:
    - `CONTROL_HOST` = `webserver2`'s current Public IPv4
-   - `IMAGE_TAG` = e.g. `build-15`
+   - `IMAGE_TAG` = e.g. `build-5`
 4. Jenkins installs Ansible into `~/ansible-venv` on `webserver2`, copies `inventory.ini` and `deploy.yml` to `~/ansible`, and runs `ansible-playbook -i inventory.ini deploy.yml` with SSH agent forwarding (`ssh -A`) so the private key never leaves Jenkins.
 5. Open `http://<webserver3 public IP>:5000` and `http://<webserver4 public IP>:5000`.
 
