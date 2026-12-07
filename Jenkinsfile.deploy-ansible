@@ -1,0 +1,144 @@
+// Week 9 Task 2: Jenkins connects to webserver2 (Ansible control node), which
+// runs ansible/deploy.yml against webserver3 and webserver4 (managed nodes).
+//
+// Jenkins credentials used:
+//   ec2-ssh-key         SSH Username with private key (username ec2-user)
+//   catalog-db-password Secret text: PostgreSQL password for the EC2 databases
+pipeline {
+    agent { label 'built-in' }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'CONTROL_HOST', defaultValue: '',
+            description: 'CURRENT public IPv4/DNS of webserver2, the Ansible control node')
+        string(name: 'IMAGE_TAG', defaultValue: 'build-15',
+            description: 'calebdavies/hellodocker tag to deploy (build-N or sha-<commit>)')
+    }
+
+    environment {
+        EC2_USER    = 'ec2-user'
+        SSH_OPTIONS = '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=15'
+    }
+
+    stages {
+        stage('Check parameters') {
+            steps {
+                script {
+                    if (!params.CONTROL_HOST?.trim()) {
+                        error('Set CONTROL_HOST to the current public IP or DNS of webserver2 (Build with Parameters).')
+                    }
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                echo 'Downloading Ansible files from GitHub'
+                dir('ci-source') {
+                    checkout scm
+                }
+                sh '''
+                    if grep -q REPLACE_WITH ci-source/ansible/inventory.ini; then
+                        echo "ansible/inventory.ini still has placeholder IPs; add the private IPs of webserver3/4 and push."
+                        exit 1
+                    fi
+                '''
+            }
+        }
+
+        stage('Install Ansible on webserver2') {
+            environment { CONTROL_HOST = "${params.CONTROL_HOST.trim()}" }
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    sh '''
+                        ssh $SSH_OPTIONS "$EC2_USER@$CONTROL_HOST" 'bash -se' <<'EOF'
+set -e
+echo "Installing Python and Ansible"
+sudo dnf install -y python3 python3-pip
+if [ ! -d "$HOME/ansible-venv" ]; then
+    python3 -m venv "$HOME/ansible-venv"
+fi
+"$HOME/ansible-venv/bin/pip" install --quiet ansible-core
+"$HOME/ansible-venv/bin/ansible" --version
+EOF
+                    '''
+                }
+            }
+        }
+
+        stage('Copy Ansible Files') {
+            environment { CONTROL_HOST = "${params.CONTROL_HOST.trim()}" }
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    // tar over ssh: works without scp on the Jenkins agent.
+                    sh '''#!/bin/bash
+                        set -eo pipefail
+                        echo "Copying inventory and playbook to ~/ansible on webserver2"
+                        tar -C ci-source/ansible -czf - inventory.ini deploy.yml |
+                            ssh $SSH_OPTIONS "$EC2_USER@$CONTROL_HOST" \
+                                'mkdir -p ~/ansible && tar -C ~/ansible -xzf - && ls -l ~/ansible'
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Two EC2 Servers') {
+            environment {
+                CONTROL_HOST = "${params.CONTROL_HOST.trim()}"
+                IMAGE_TAG    = "${params.IMAGE_TAG.trim()}"
+            }
+            steps {
+                withCredentials([string(credentialsId: 'catalog-db-password', variable: 'DB_PASSWORD')]) {
+                    sshagent(credentials: ['ec2-ssh-key']) {
+                        // -A forwards the Jenkins SSH agent so webserver2 can
+                        // reach webserver3/4 without storing the private key.
+                        // The secret goes over stdin into a temp vars file.
+                        sh '''#!/bin/bash
+                            set -eo pipefail +x
+                            {
+                                printf 'IMAGE_TAG=%q\\n' "$IMAGE_TAG"
+                                printf 'DB_PASSWORD=%q\\n' "$DB_PASSWORD"
+                                cat <<'EOF'
+set -e
+cd "$HOME/ansible"
+
+echo "Checking forwarded SSH agent"
+test -n "$SSH_AUTH_SOCK"
+
+export IMAGE_TAG DB_PASSWORD
+umask 077
+VARS_FILE=$(mktemp)
+trap 'rm -f "$VARS_FILE"' EXIT
+python3 - "$VARS_FILE" <<PY
+import json, os, sys
+json.dump({"image_tag": os.environ["IMAGE_TAG"], "db_password": os.environ["DB_PASSWORD"]}, open(sys.argv[1], "w"))
+PY
+
+echo "Deploying calebdavies/hellodocker:$IMAGE_TAG to webserver3 and webserver4"
+export ANSIBLE_HOST_KEY_CHECKING=False
+"$HOME/ansible-venv/bin/ansible-playbook" -i inventory.ini deploy.yml -e "@$VARS_FILE"
+
+echo "Deployment finished"
+EOF
+                            } | ssh -A $SSH_OPTIONS "$EC2_USER@$CONTROL_HOST" 'bash -s'
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Ansible deployment completed successfully! Open http://<webserver3/4 public IP>:5000'
+        }
+        failure {
+            echo 'Ansible deployment failed. Check Console Output.'
+        }
+    }
+}

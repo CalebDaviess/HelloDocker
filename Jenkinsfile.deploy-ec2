@@ -1,0 +1,145 @@
+// Week 9 Task 1: deploy the published Product Catalog image directly to one
+// EC2 server (webserver2) over SSH. No build or test happens here.
+//
+// Jenkins credentials used:
+//   ec2-ssh-key         SSH Username with private key (username ec2-user)
+//   catalog-db-password Secret text: PostgreSQL password for the EC2 database
+pipeline {
+    agent { label 'built-in' }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'EC2_HOST', defaultValue: '',
+            description: 'CURRENT public IPv4/DNS of webserver2 (changes after EC2 stop/start)')
+        string(name: 'IMAGE_TAG', defaultValue: 'build-15',
+            description: 'calebdavies/hellodocker tag to deploy (build-N or sha-<commit>)')
+    }
+
+    environment {
+        IMAGE_REPO = 'calebdavies/hellodocker'
+        EC2_USER   = 'ec2-user'
+        APP_PORT   = '5000'
+    }
+
+    stages {
+        stage('Check parameters') {
+            steps {
+                script {
+                    if (!params.EC2_HOST?.trim()) {
+                        error('Set EC2_HOST to the current public IP or DNS of webserver2 (Build with Parameters).')
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to EC2') {
+            environment {
+                EC2_HOST  = "${params.EC2_HOST.trim()}"
+                IMAGE_TAG = "${params.IMAGE_TAG.trim()}"
+            }
+            steps {
+                echo "Connecting to ${EC2_HOST} and deploying ${IMAGE_REPO}:${IMAGE_TAG}"
+                withCredentials([string(credentialsId: 'catalog-db-password', variable: 'DB_PASSWORD')]) {
+                    sshagent(credentials: ['ec2-ssh-key']) {
+                        // Settings and the secret go over stdin, so they never
+                        // appear in a command line on Jenkins or the server.
+                        sh '''#!/bin/bash
+                            set -eo pipefail +x
+                            {
+                                printf 'IMAGE_REPO=%q\\n' "$IMAGE_REPO"
+                                printf 'IMAGE_TAG=%q\\n' "$IMAGE_TAG"
+                                printf 'APP_PORT=%q\\n' "$APP_PORT"
+                                printf 'DB_PASSWORD=%q\\n' "$DB_PASSWORD"
+                                cat <<'EOF'
+set -e
+DB_NAME=product_catalog
+DB_USER=product_catalog
+NET=product-catalog-net
+
+echo "Checking Docker installation"
+if ! command -v docker >/dev/null 2>&1; then
+    sudo dnf install -y docker
+fi
+sudo systemctl enable --now docker
+
+echo "Writing database settings"
+sudo mkdir -p /opt/product-catalog
+sudo chmod 700 /opt/product-catalog
+sudo tee /opt/product-catalog/db.env >/dev/null <<ENV
+POSTGRES_DB=$DB_NAME
+POSTGRES_USER=$DB_USER
+POSTGRES_PASSWORD=$DB_PASSWORD
+DB_JDBC_URL=jdbc:postgresql://product-catalog-db:5432/$DB_NAME
+DB_USERNAME=$DB_USER
+DB_PASSWORD=$DB_PASSWORD
+ENV
+sudo chmod 600 /opt/product-catalog/db.env
+
+sudo docker network inspect "$NET" >/dev/null 2>&1 || sudo docker network create "$NET"
+
+echo "Starting PostgreSQL"
+if ! sudo docker inspect product-catalog-db >/dev/null 2>&1; then
+    sudo docker run -d --name product-catalog-db --network "$NET" \
+        --restart unless-stopped --env-file /opt/product-catalog/db.env \
+        -v product-catalog-data:/var/lib/postgresql/data postgres:17-alpine
+fi
+sudo docker start product-catalog-db >/dev/null
+for i in $(seq 1 15); do
+    sudo docker exec product-catalog-db pg_isready -U "$DB_USER" -d "$DB_NAME" && break
+    sleep 2
+done
+
+echo "Pulling Docker image"
+sudo docker pull "$IMAGE_REPO:$IMAGE_TAG"
+
+echo "Removing previous application container"
+sudo docker rm -f product-catalog || true
+
+echo "Starting new application container"
+sudo docker run -d --name product-catalog --network "$NET" \
+    --restart unless-stopped --env-file /opt/product-catalog/db.env \
+    -p "$APP_PORT:8080" "$IMAGE_REPO:$IMAGE_TAG"
+
+echo "Waiting for the catalog API"
+for i in $(seq 1 30); do
+    if curl -fsS -o /dev/null "http://localhost:$APP_PORT/api/products"; then
+        echo "Catalog API is responding"
+        break
+    fi
+    if [ "$i" -eq 30 ]; then
+        echo "Catalog API did not respond; recent logs:"
+        sudo docker logs --tail 50 product-catalog
+        exit 1
+    fi
+    sleep 2
+done
+
+echo "Checking running containers"
+sudo docker ps
+EOF
+                            } | ssh -o StrictHostKeyChecking=no \\
+                                    -o UserKnownHostsFile=/dev/null \\
+                                    -o BatchMode=yes \\
+                                    -o ConnectTimeout=15 \\
+                                    "$EC2_USER@$EC2_HOST" 'bash -s'
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Deployment to AWS EC2 completed successfully! Open http://${params.EC2_HOST?.trim()}:5000"
+        }
+        failure {
+            echo 'Deployment failed. Check Jenkins Console Output.'
+        }
+    }
+}
