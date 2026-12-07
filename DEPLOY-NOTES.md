@@ -9,11 +9,11 @@ How local development, ngrok, Jenkins CI, and AWS EC2 deployments fit together f
 | Environment | How it starts | Auto-updates on `git push main`? | URL |
 | --- | --- | --- | --- |
 | **Local dev + ngrok** | `.\start-dev-stack.ps1` + manual `ngrok` window | No (local Docker build) | `http://localhost:8081` (direct), `http://localhost:8082` (gateway), ngrok URL |
-| **Jenkins CI (`HelloDocker`)** | Runs locally on Docker (`http://localhost:8080`) | **Yes** — GitHub webhook via ngrok triggers build, tests, SonarQube, and Docker Hub push (`build-N`) | `http://localhost:8080` |
+| **Jenkins CI (`HelloDocker`)** | Runs locally on Docker (`http://localhost:8084`) | **Yes** — GitHub webhook via ngrok triggers build, tests, SonarQube, and Docker Hub push (`build-N`) | `http://localhost:8084` |
 | **AWS EC2 deploy jobs** | Manual **Build with Parameters** in Jenkins | **No (by design)** — you choose the `IMAGE_TAG` to deploy or roll back | `http://<EC2 public IP>:5000` |
 
 ### Key things to know
-- **Localhost and ngrok work normally regardless of AWS.** Stopping or running EC2 instances has zero effect on your local stack (`localhost:8080`, `8081`, `8082`, or ngrok).
+- **Localhost and ngrok work normally regardless of AWS.** Stopping or running EC2 instances has zero effect on your local stack (`localhost:8084`, `8081`, `8082`, `8083`, or ngrok).
 - **Start EC2 first if you stopped it.** If you stop your EC2 instances to save AWS credits, start them in AWS Console before running a Jenkins deploy job.
 - **EC2 public IPs change after Stop/Start.** Always check AWS Console → EC2 → Instances → Details for `webserver2`'s current **Public IPv4** and pass it into **Build with Parameters**. Private IPs (used in `ansible/inventory.ini`) normally stay the same.
 - **Why AWS does not auto-update on push:** Pushing to `main` builds and publishes a new image tag (e.g. `build-16`) to Docker Hub via `HelloDocker`, but does not touch AWS automatically. That way pushes never fail when EC2 instances are stopped, and you control upgrades and rollbacks explicitly.

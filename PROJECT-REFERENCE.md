@@ -138,7 +138,7 @@ Start or restart the local CI services from the repository root:
 docker compose -f compose.jenkins.yaml up -d --build
 ```
 
-Open Jenkins at <http://localhost:8080> and SonarQube at
+Open Jenkins at <http://localhost:8084> and SonarQube at
 <http://localhost:9000>. Both ports are bound to localhost. Jenkins data and
 the existing SonarQube data, extensions, and logs use persistent Docker
 volumes; the Compose project name and volume names preserve the running setup.
@@ -148,9 +148,9 @@ The Jenkins/SonarQube Compose project name remains `devops` while the Jenkins
 build and publish setup is being verified. The requested `devopsassignment`
 rename is deferred to avoid disrupting the currently linked containers.
 Existing explicit container, network, and external volume names are unchanged.
-The application Compose file also defaults to host port `8080`; do not run
-both stacks on that port at the same time. Use the combined startup script
-below to run both stacks together; it assigns the application host port `8081`.
+The application Compose file defaults to host port `8083` (and the combined startup
+script below assigns `8081`), so it does not conflict with Jenkins on `8084` or
+the Kubernetes port-forward on `8080`.
 
 The `HelloDocker` Pipeline job is configured for this repository's `main`
 branch and root `Jenkinsfile`. Its Maven build packages the UI resources into
@@ -180,7 +180,7 @@ The GitHub repository webhook targets
 `https://matcher-actress-undivided.ngrok-free.dev/github-webhook/` and needs
 both `push` and `pull_request` events. The local public gateway routes the
 homepage and API to the catalog app and forwards only `/github-webhook/` to
-Jenkins; the Jenkins UI remains local at <http://localhost:8080>.
+Jenkins; the Jenkins UI remains local at <http://localhost:8084>.
 
 The catalog UI and CRUD API are protected by one shared username and password
 at the public Nginx gateway. The GitHub `/github-webhook/` route remains
@@ -246,7 +246,7 @@ and SonarQube together:
 3. Start everything from the repository root: `.\start-dev-stack.ps1`
 4. In a separate PowerShell window, start the tunnel and leave it open:
    `ngrok http --url=https://matcher-actress-undivided.ngrok-free.dev 8082`
-5. Open Jenkins locally at <http://localhost:8080>. Open the catalog
+5. Open Jenkins locally at <http://localhost:8084>. Open the catalog
    publicly at <https://matcher-actress-undivided.ngrok-free.dev> and sign in
    with the catalog username and password. Locally, you can still reach the
    catalog without a password at <http://localhost:8081>.
@@ -257,7 +257,7 @@ keep running.
 The script starts Jenkins first, then builds and starts the app stack with
 PostgreSQL and the public gateway. The catalog is at <http://localhost:8081>;
 the gateway for ngrok is at <http://localhost:8082>; Jenkins is at
-<http://localhost:8080> and SonarQube at <http://localhost:9000>. The gateway
+<http://localhost:8084> and SonarQube at <http://localhost:9000>. The gateway
 also requires the existing `devops-ci` Jenkins network, so start Jenkins
 before enabling the `public` Compose profile. If starting services manually
 from Docker Desktop, enable the profile by running this once from the repo

@@ -9,7 +9,7 @@ services:
     container_name: jenkins
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8084:8080"
     group_add:
       - "0"
     volumes:
