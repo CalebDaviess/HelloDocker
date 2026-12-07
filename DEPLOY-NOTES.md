@@ -184,3 +184,24 @@ kubectl get endpointslices -l kubernetes.io/service-name=phpapp-service
   ```
 
 - **Update from `main` in one command:** Run `.\k8s-update.ps1` to pull `origin/main`, rebuild `hellodocker-app:1.0`, apply `kubernetes/`, and restart `deployment/phpapp`.
+
+---
+
+## Monitoring (Local Prometheus & Grafana)
+
+The Quarkus app exposes Prometheus metrics at `/q/metrics` (via `quarkus-micrometer-registry-prometheus`).
+
+### New-developer setup
+
+1. Start the app (either **Docker Compose** `docker compose up -d --build`, or **Kubernetes** with `kubectl port-forward service/phpapp-service 8080:80`).
+2. Start Prometheus and Grafana (no Grafana Cloud account required):
+   ```powershell
+   docker compose -f compose.monitoring.yaml up -d
+   ```
+3. Open **Grafana** at <http://localhost:3000> and sign in:
+   - **Username:** `admin`
+   - **Password:** `Blackbird2020`
+4. Open **Dashboards → `Product Catalog Overview`** in the left sidebar (Prometheus is already pre-configured as the default datasource).
+5. **Prometheus** (<http://localhost:9090>) automatically scrapes:
+   - **Docker Compose:** `host.docker.internal:8081/q/metrics` and `host.docker.internal:8083/q/metrics`
+   - **Kubernetes:** `host.docker.internal:8080/q/metrics` (active whenever `kubectl port-forward service/phpapp-service 8080:80` is running)
