@@ -5,7 +5,7 @@
   "tags": ["quarkus", "product-catalog"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "panels": [
@@ -75,8 +75,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(http_server_requests_seconds_count[1m])) by (status, uri)",
-          "legendFormat": "{{status}} {{uri}}",
+          "expr": "sum(rate(http_server_requests_seconds_count[1m])) by (status, uri, job)",
+          "legendFormat": "{{job}} {{status}} {{uri}}",
           "refId": "A"
         }
       ]
@@ -114,7 +114,7 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "JVM Live Threads & Uptime",
+      "title": "JVM Live Threads & Active Connections",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
@@ -126,6 +126,39 @@
         {
           "expr": "http_server_active_connections{job=~\"product-catalog-.*\"}",
           "legendFormat": "active conns ({{job}})",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "HTTP Error Rate (4xx / 5xx)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"4..|5..\"}[1m])) by (status, job) or vector(0)",
+          "legendFormat": "{{job}} {{status}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Database Connections (Agroal)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "agroal_active_count{job=~\"product-catalog-.*\"}",
+          "legendFormat": "active ({{job}})",
+          "refId": "A"
+        },
+        {
+          "expr": "agroal_available_count{job=~\"product-catalog-.*\"}",
+          "legendFormat": "available ({{job}})",
           "refId": "B"
         }
       ]

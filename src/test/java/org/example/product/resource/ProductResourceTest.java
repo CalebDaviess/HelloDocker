@@ -157,4 +157,14 @@ class ProductResourceTest {
                 .then()
                 .statusCode(404);
     }
+
+    @Test
+    void exposesPrometheusMetricsEndpoint() {
+        given()
+                .when()
+                .get("/q/metrics")
+                .then()
+                .statusCode(200)
+                .body(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes"));
+    }
 }

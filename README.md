@@ -67,6 +67,7 @@ instructions and prerequisites are in the [project reference](PROJECT-REFERENCE.
 
 | Document | Contents |
 | --- | --- |
+| [PLAN.md](PLAN.md) | User stories, acceptance criteria, and week-by-week DevOps delivery timeline |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Overview of all hosting layers, what each layer can access, and how this compares to real-world AWS practice |
 | [PROJECT-REFERENCE.md](PROJECT-REFERENCE.md) | Java development, API details, tests, local Jenkins, SonarQube, ngrok, and local Compose deployment |
 | [DEPLOY-NOTES.md](DEPLOY-NOTES.md) | How localhost, ngrok, Jenkins CI, and AWS EC2 fit together, the Week 9 Jenkins + Ansible AWS deployment guide, and [local Kubernetes setup](DEPLOY-NOTES.md#local-kubernetes-setup-docker-desktop-kind) |

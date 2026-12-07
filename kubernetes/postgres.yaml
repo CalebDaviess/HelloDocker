@@ -1,3 +1,15 @@
+# Local kind development secret. In production, inject via CI/CD or an external secret manager.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+type: Opaque
+stringData:
+  POSTGRES_DB: product_catalog
+  POSTGRES_USER: product_catalog
+  POSTGRES_PASSWORD: product_catalog
+  DB_JDBC_URL: jdbc:postgresql://postgres:5432/product_catalog
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -34,11 +46,20 @@ spec:
             - containerPort: 5432
           env:
             - name: POSTGRES_DB
-              value: product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
             - name: POSTGRES_USER
-              value: product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
-              value: product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           volumeMounts:

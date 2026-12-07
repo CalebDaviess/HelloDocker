@@ -4,8 +4,10 @@
 .idea
 .secrets
 .vscode
+DAT6005
 ansible
 kubernetes
+monitoring
 target
 *.log
 *.md

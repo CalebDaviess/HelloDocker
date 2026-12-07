@@ -7,6 +7,13 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
+  - job_name: product-catalog-compose
+    metrics_path: /q/metrics
+    static_configs:
+      - targets: ["host.docker.internal:8081"]
+        labels:
+          env: docker-compose
+
   - job_name: product-catalog-kubernetes
     metrics_path: /q/metrics
     static_configs:
@@ -14,9 +21,9 @@ scrape_configs:
         labels:
           env: kubernetes
 
-  - job_name: product-catalog-compose
+  - job_name: product-catalog-aws-ec2
     metrics_path: /q/metrics
     static_configs:
-      - targets: ["host.docker.internal:8083", "host.docker.internal:8081"]
+      - targets: ["16.171.204.44:5000"]
         labels:
-          env: docker-compose
+          env: aws-ec2

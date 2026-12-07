@@ -21,12 +21,30 @@ spec:
           ports:
             - containerPort: 80
           env:
+            - name: QUARKUS_HTTP_PORT
+              value: "80"
             - name: DB_JDBC_URL
-              value: jdbc:postgresql://postgres:5432/product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: DB_JDBC_URL
             - name: DB_USERNAME
-              value: product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
             - name: DB_PASSWORD
-              value: product_catalog
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
           readinessProbe:
             httpGet:
               path: /

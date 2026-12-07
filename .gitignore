@@ -2,6 +2,7 @@ target/
 .env
 .env.deploy
 .secrets/
+DAT6005/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -36,7 +37,8 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 
 ### Mac OS ###
 .DS_Store

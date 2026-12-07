@@ -132,7 +132,7 @@ Use this guide to run the Product Catalog on a local multi-node Kubernetes clust
 
 ### 2. Build the Local App Image
 
-Build the Quarkus image locally (`Dockerfile` listens on `0.0.0.0:80` with HTTP access logging enabled; `compose.yaml` overrides `QUARKUS_HTTP_PORT=8080` so Docker Compose continues to work):
+Build the Quarkus image locally (`Dockerfile` listens on `0.0.0.0:8080` by default with HTTP access logging enabled; `kubernetes/deployment.yaml` overrides `QUARKUS_HTTP_PORT=80` for the Kubernetes Service):
 
 ```powershell
 docker build -t hellodocker-app:1.0 .
