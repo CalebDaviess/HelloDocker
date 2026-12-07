@@ -68,4 +68,4 @@ instructions and prerequisites are in the [project reference](PROJECT-REFERENCE.
 | Document | Contents |
 | --- | --- |
 | [PROJECT-REFERENCE.md](PROJECT-REFERENCE.md) | Java development, API details, tests, local Jenkins, SonarQube, ngrok, and local Compose deployment |
-| [DEPLOY-NOTES.md](DEPLOY-NOTES.md) | How localhost, ngrok, Jenkins CI, and AWS EC2 fit together, plus the Week 9 Jenkins + Ansible AWS deployment guide |
+| [DEPLOY-NOTES.md](DEPLOY-NOTES.md) | How localhost, ngrok, Jenkins CI, and AWS EC2 fit together, the Week 9 Jenkins + Ansible AWS deployment guide, and [local Kubernetes setup](DEPLOY-NOTES.md#local-kubernetes-setup-docker-desktop-kind) |

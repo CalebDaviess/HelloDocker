@@ -12,7 +12,9 @@ WORKDIR /work
 
 COPY --from=build /workspace/target/quarkus-app/ ./
 
-EXPOSE 8080
+EXPOSE 80
 ENV QUARKUS_HTTP_HOST=0.0.0.0
+ENV QUARKUS_HTTP_PORT=80
+ENV QUARKUS_HTTP_ACCESS_LOG_ENABLED=true
 
 CMD ["java", "-jar", "quarkus-run.jar"]

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phpapp
+  labels:
+    app: phpapp
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: phpapp
+  template:
+    metadata:
+      labels:
+        app: phpapp
+    spec:
+      containers:
+        - name: phpapp
+          image: hellodocker-app:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: DB_JDBC_URL
+              value: jdbc:postgresql://postgres:5432/product_catalog
+            - name: DB_USERNAME
+              value: product_catalog
+            - name: DB_PASSWORD
+              value: product_catalog
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 10

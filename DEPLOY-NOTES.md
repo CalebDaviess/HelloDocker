@@ -101,3 +101,84 @@ Database settings are written to `/opt/product-catalog/db.env` (root-only, mode 
 | `test -n "$SSH_AUTH_SOCK"` fails | Agent forwarding didn't happen; deploy stage must use `ssh -A` inside `sshagent`. |
 | `Catalog API did not respond` / `uri` task fails | Run `sudo docker logs product-catalog` on the server; often a DB password mismatch. |
 | Browser cannot open `:5000` | Allow Custom TCP port `5000` from your IP in the security group. |
+
+
+---
+
+## Local Kubernetes Setup (Docker Desktop kind)
+
+Use this guide to run the Product Catalog on a local multi-node Kubernetes cluster with Docker Desktop.
+
+### 1. Prerequisites & Cluster Creation
+
+1. Install **Docker Desktop** and start it.
+2. Open **Docker Desktop → Settings → Kubernetes**:
+   - Check **Enable Kubernetes**.
+   - Select **kind** as the cluster mode with **3 nodes** (`desktop-control-plane`, `desktop-worker`, `desktop-worker2`) — tested on Kubernetes `v1.37.0`.
+   - Click **Apply & restart**.
+3. Verify the cluster and system Pods in PowerShell:
+
+   ```powershell
+   kubectl config current-context   # should print: docker-desktop
+   kubectl get nodes -o wide        # all 3 nodes should be Ready
+   kubectl get pods -n kube-system  # all system Pods should be 1/1 Running
+   ```
+
+> **Note:** On fresh cluster startup, `kube-proxy` Pods can occasionally enter `Error` / `CrashLoopBackOff` due to a dual-stack NodeIP update. Restart them if needed:
+>
+> ```powershell
+> kubectl delete pod -n kube-system -l k8s-app=kube-proxy
+> ```
+
+### 2. Build the Local App Image
+
+Build the Quarkus image locally (`Dockerfile` listens on `0.0.0.0:80` with HTTP access logging enabled; `compose.yaml` overrides `QUARKUS_HTTP_PORT=8080` so Docker Compose continues to work):
+
+```powershell
+docker build -t hellodocker-app:1.0 .
+```
+
+### 3. Deploy to Kubernetes
+
+Apply all manifests in `kubernetes/` (`postgres` Deployment + Service, `phpapp` 4-replica Deployment, and `phpapp-service` NodePort Service):
+
+```powershell
+kubectl apply -f kubernetes/
+kubectl rollout status deployment/postgres --timeout=180s
+kubectl rollout status deployment/phpapp --timeout=180s
+```
+
+Verify the running Pods, Service, and Endpoints:
+
+```powershell
+kubectl get pods -o wide
+kubectl get services
+kubectl get endpointslices -l kubernetes.io/service-name=phpapp-service
+```
+
+### 4. Access the App
+
+- **VS Code (automatic):** Opening this folder in VS Code automatically runs the background task `"Kubernetes: Port-Forward App (8080:80)"` (configured in `.vscode/tasks.json`), forwarding `http://localhost:8080` to `service/phpapp-service:80`.
+- **Manual:**
+  ```powershell
+  kubectl port-forward service/phpapp-service 8080:80
+  ```
+  *(Do not run `compose.yaml` on port `8080` at the same time as the Kubernetes port-forward.)*
+
+### 5. Self-Healing, Load Balancing & Scaling
+
+- **Self-healing:** Delete any `phpapp` Pod and watch the ReplicaSet replace it automatically:
+  ```powershell
+  kubectl delete pod <pod-name>
+  kubectl get pods -l app=phpapp -o wide
+  ```
+- **Load balancing:** Send 20 requests from a temporary BusyBox Pod and check which Pods served them:
+  ```powershell
+  kubectl run lb-test --rm --attach --restart=Never --image=busybox:1.36 -- sh -c 'i=1; while [ $i -le 20 ]; do wget -T 5 -qO- "http://phpapp-service/?workshop10=$i" >/dev/null; i=$((i+1)); done; echo DONE'
+  kubectl logs -l app=phpapp --prefix=true --since=5m --tail=50 | Select-String "workshop10"
+  ```
+- **Scaling:** Change `replicas: 4` to `replicas: 6` in `kubernetes/deployment.yaml` and re-apply:
+  ```powershell
+  kubectl apply -f kubernetes/
+  kubectl rollout status deployment/phpapp --timeout=180s
+  ```

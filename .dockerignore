@@ -1,7 +1,15 @@
 .env
+.env.*
 .git
 .idea
+.secrets
 .vscode
+ansible
+kubernetes
 target
+*.log
+*.md
+*.pdf
 *.pyc
+*.tmp
 __pycache__
