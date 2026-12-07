@@ -180,7 +180,8 @@ homepage and API to the catalog app and forwards only `/github-webhook/` to
 Jenkins; the Jenkins UI remains local at <http://localhost:8080>.
 
 The catalog UI and CRUD API are protected by one shared username and password
-at the public Nginx gateway. The GitHub `/github-webhook/` route remains
+at the public Nginx gateway (for this public demo instance, username `admin` and
+password `Blackbird2020`). The GitHub `/github-webhook/` route remains
 available to GitHub without catalog credentials. The local development app port
 continues to work directly; authentication applies to the public gateway.
 
