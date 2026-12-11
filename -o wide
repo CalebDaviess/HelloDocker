@@ -1,0 +1,16 @@
+* [33m58445d3[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Update Docker Hub repository name in docs to calebdavies03/hellodocker
+* [33mc5b5bda[m Add system architecture Mermaid diagram and explanation to README
+* [33me60c9bc[m Unify EC2, Ansible, and Kubernetes on CI-published calebdavies03/hellodocker:build-5
+* [33m3bde92a[m Fix container port 8080/80, add unit & metrics tests, K8s Secret/limits, PLAN.md, and Grafana alerting
+* [33me0a41ef[m Add ARCHITECTURE.md explaining all hosting layers and AWS practice
+* [33m3294e0b[m Align Grafana dashboard queries with Quarkus Micrometer metrics
+* [33mc7c303c[m Add Prometheus and Grafana monitoring stack with starter dashboard and docs
+* [33m58a3073[m Set static Elastic IP 16.171.204.44 as default EC2 host
+* [33m8b51171[m Move Jenkins host port to 8084 and update docs
+* [33m7319c03[m Add Kubernetes deployment, persistent Postgres, VS Code port-forward, and dev setup docs
+* [33m2518292[m kubernetes setup
+*   [33m74d8e64[m Merge branch 'main' of https://github.com/CalebDaviess/HelloDocker
+[32m|[m[33m\[m  
+[32m|[m * [33mcbb391e[m Split AWS and deployment notes into DEPLOY-NOTES.md
+[32m|[m * [33m911d29b[m Add Kubernetes setup to TODO
+[32m|[m * [33mc2e0078[m Set EC2 private IPs in Ansible inventory
