@@ -76,37 +76,45 @@ instructions and prerequisites are in the [project reference](PROJECT-REFERENCE.
 ## System architecture
 
 ```mermaid
-flowchart TD
-    Dev["Developer (VS Code & Git)"] -->|"git push main"| GH["GitHub Repository (HelloDocker)"]
-
-    subgraph PublicAccess["Public Gateway & Webhook"]
-        GH -->|"Push webhook"| Ngrok["ngrok HTTPS Tunnel"]
-        User["Public User"] -->|"HTTPS"| Ngrok
-        Ngrok --> Nginx["Nginx Gateway (:8082) - Basic Auth UI + Webhook Route"]
+flowchart LR
+    subgraph DevEnv["1. Dev (Local Docker Compose)"]
+        Dev["Developer (VS Code & Git)"]
+        Compose["Docker Compose (:8081 / :8083) - Local build + product-catalog-data DB"]
+        Nginx["Nginx Gateway (:8082) - Basic Auth UI + Webhook Route"]
+        Ngrok["ngrok HTTPS Tunnel"]
+        Dev -->|"docker compose up --build"| Compose
+        Ngrok --> Nginx
+        Nginx -->|"Basic Auth UI/API"| Compose
     end
 
-    subgraph CI["CI/CD & Quality (Local Docker)"]
-        Nginx -->|"/github-webhook/"| Jenkins["Jenkins Controller (:8084)"]
-        Jenkins --> Agent["Java 25 Maven Agent (Compile, 7 Tests, JaCoCo)"]
-        Agent --> Sonar["SonarQube (:9000) - Quality Gate"]
-        Jenkins -->|"Push build-N & sha-tags"| Hub["Docker Hub (calebdavies03/hellodocker)"]
+    subgraph CI["2. CI, Quality & Release"]
+        GH["GitHub Repository (HelloDocker main)"]
+        Jenkins["Jenkins CI (:8084)"]
+        Agent["Java 25 Maven Agent (7 Tests + JaCoCo)"]
+        Sonar["SonarQube (:9000) - Quality Gate (100% cov)"]
+        Hub["Docker Hub (calebdavies03/hellodocker:build-6)"]
+        Dev -->|"git push main"| GH
+        GH -->|"Push webhook"| Ngrok
+        Nginx -->|"/github-webhook/"| Jenkins
+        Jenkins --> Agent
+        Agent --> Sonar
+        Jenkins -->|"Push build-N & sha tags"| Hub
     end
 
-    subgraph Hosting["Hosting & Deployment Targets"]
-        Compose["Docker Compose (:8081 / :8083) + Local PostgreSQL"]
-        K8s["Local Kubernetes (kind 3-node) - 4 phpapp Pods + Secret + PVC (:8080)"]
-        EC2["AWS EC2 webserver2 (16.171.204.44:5000) + Ansible (webserver3/4)"]
+    subgraph QA["3. QA / UAT (Local Kubernetes)"]
+        K8s["kind 3-Node Cluster (:8080) - 4 phpapp Pods + Secret + postgres-pvc DB"]
+        Hub -->|"Pull verified tag (build-6)"| K8s
     end
 
-    Nginx -->|"Basic Auth UI/API"| Compose
-    Dev -->|"docker compose up"| Compose
-    Hub -->|"Pull verified image"| K8s
-    Hub -->|"Pull verified image"| EC2
-    Jenkins -->|"SSH / Ansible deploy"| EC2
+    subgraph Prod["4. Production (AWS EC2 + Ansible)"]
+        EC2["AWS EC2 webserver2 (16.171.204.44:5000) + Ansible (webserver3/4) + EC2 DB"]
+        Hub -->|"Pull promoted IMAGE_TAG"| EC2
+        Jenkins -->|"SSH / Ansible deploy"| EC2
+    end
 
-    subgraph Monitoring["Observability & Feedback"]
+    subgraph Obs["5. Monitor & Alerting"]
         Prom["Prometheus (:9090) - Scrapes /q/metrics"]
-        Grafana["Grafana (:3000) - Dashboard & Down Alerts"]
+        Grafana["Grafana (:3000) - 10-Panel Dashboard & Down Alerts"]
         Prom --> Grafana
     end
 
@@ -115,6 +123,14 @@ flowchart TD
     EC2 -.->|"/q/metrics"| Prom
 ```
 
-### How it all fits together
+### How the Dev -> QA/UAT -> Production flow works
 
-Code changes are developed locally in VS Code, tested with Docker Compose (`:8083` standalone or `:8081` in the full dev stack), and pushed to the `main` branch on GitHub. GitHub sends a webhook through ngrok and the local Nginx gateway (`:8082`)—which also protects public catalog access with Basic Auth without exposing Jenkins—to trigger the Jenkins pipeline (`:8084`). Jenkins runs Maven unit and integration tests inside a Java 25 Docker agent, verifies code coverage and quality against SonarQube (`:9000`), and publishes a versioned image (`build-N` and `sha-<commit>`) to Docker Hub (`calebdavies03/hellodocker`). That same verified image is promoted across the deployment targets: Jenkins deploys it over SSH or Ansible to AWS EC2 (`16.171.204.44:5000`), while local Kubernetes (`kind` 3-node cluster, forwarded on `:8080`) runs four load-balanced, self-healing replicas backed by a Kubernetes Secret and persistent PostgreSQL volume. Finally, Prometheus (`:9090`) scrapes `/q/metrics` from Docker Compose, Kubernetes, and AWS EC2 into Grafana (`:3000`), giving live visibility into HTTP traffic, errors, latency, JVM health, database connections, and automated downtime alerts across every environment.
+Each environment runs an isolated copy of the Product Catalog with its own PostgreSQL volume so data and releases stay cleanly separated:
+
+| Stage | Environment | URL | Image Source | Database Volume |
+| --- | --- | --- | --- | --- |
+| **Dev** | Local Docker Compose (+ optional Nginx `:8082` / ngrok) | `http://localhost:8081` *(or `8083`)* | Local working files (`build: .`) | `product-catalog-data` (Compose) |
+| **QA / UAT** | Local Kubernetes (`kind` 3-node cluster) | `http://localhost:8080` *(port-forward)* | CI-verified Docker Hub tag (`build-6`) | `postgres-pvc` (`1Gi` PVC + `postgres-secret`) |
+| **Prod** | AWS EC2 (`webserver2` + Ansible `webserver3`/`4`) | `http://16.171.204.44:5000` | Promoted Docker Hub `IMAGE_TAG` | `product-catalog-data` (EC2) |
+
+Code changes are built and tested locally in **Dev** (`compose.yaml`, optionally shared publicly behind Basic Auth on `:8082` via ngrok) and pushed to `main` on GitHub. GitHub fires a push webhook through ngrok and Nginx (`/github-webhook/`) to trigger **Jenkins** (`:8084`), which runs 7 automated JUnit and REST Assured tests in an isolated Java 25 Maven Docker agent, checks 100% coverage and code quality against **SonarQube** (`:9000`), and publishes immutable versioned images (`build-N` and `sha-<commit>`) to **Docker Hub** (`calebdavies03/hellodocker`). That verified image is first promoted to **QA/UAT** on the 3-node local **Kubernetes** cluster (`:8080`, 4 load-balanced self-healing Pods with readiness/liveness probes, `postgres-secret`, and `postgres-pvc`) and then promoted to **Production** on **AWS EC2** (`16.171.204.44:5000`) via Jenkins SSH (`helloDocker-EC2`) or **Ansible** (`ansible/deploy.yml`). Finally, **Prometheus** (`:9090`) scrapes `/q/metrics` from all three environments simultaneously into **Grafana** (`:3000`), powering a 10-panel dashboard and automated `Product Catalog Instance Down` alerting across Dev, QA/UAT, and Production.
